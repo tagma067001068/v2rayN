@@ -143,8 +143,6 @@ public static class ConfigTextHandler
                 : Global.Languages[2];
         }
 
-        config.ConstItem ??= new ConstItem();
-
         config.SimpleDNSItem ??= ConfigDbHandler.InitBuiltinSimpleDNS();
         config.SimpleDNSItem.BlockAAAAQuery ??= false;
         config.SimpleDNSItem.FakeIPRange ??= Global.FakeIPRanges.FirstOrDefault();
@@ -306,6 +304,11 @@ public static class ConfigTextHandler
 
     #region DefaultServer
 
+    public static async Task<int> ResetDefaultServer()
+    {
+        return await SetDefaultServerIndex(Config.IndexId);
+    }
+
     /// <summary>
     /// Set the default server by its index ID
     /// Updates the configuration to use the specified server as default
@@ -319,6 +322,7 @@ public static class ConfigTextHandler
             return -1;
         }
 
+        Config.PreIndexId = Config.IndexId;
         Config.IndexId = indexId;
 
         await SaveConfig();
@@ -371,4 +375,36 @@ public static class ConfigTextHandler
     }
 
     #endregion DefaultServer
+
+    #region Migrate
+
+    public static async Task MigrateConfigText()
+    {
+        if (Config?.ConstItem != null)
+        {
+            Config.GuiItem ??= new GUIItem();
+            Config.RoutingBasicItem ??= new RoutingBasicItem();
+
+            Config.GuiItem.SubConvertUrl ??= Config.ConstItem.SubConvertUrl;
+
+            Config.RoutingBasicItem.GeoSourceUrl ??= Config.ConstItem.GeoSourceUrl;
+            Config.RoutingBasicItem.SrsSourceUrl ??= Config.ConstItem.SrsSourceUrl;
+            Config.RoutingBasicItem.RouteRulesTemplateSourceUrl ??= Config.ConstItem.RouteRulesTemplateSourceUrl;
+
+            Config?.ConstItem = null;
+
+            await SaveConfig();
+        }
+
+        if ((Config?.GuiItem?.AutoUpdateInterval ?? 0) != 0)
+        {
+            Config?.RoutingBasicItem?.AutoUpdateInterval = Config.GuiItem.AutoUpdateInterval;
+
+            Config.GuiItem.AutoUpdateInterval = 0;
+
+            await SaveConfig();
+        }
+    }
+
+    #endregion Migrate
 }

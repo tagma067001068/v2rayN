@@ -1,5 +1,3 @@
-
-
 namespace ServiceLib.ViewModels;
 
 public partial class RoutingSettingViewModel : MyReactiveObject
@@ -25,6 +23,10 @@ public partial class RoutingSettingViewModel : MyReactiveObject
     public ReactiveCommand<RxVoid, RxVoid> RoutingAdvancedRemoveCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> RoutingAdvancedSetDefaultCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> RoutingAdvancedImportRulesCmd { get; }
+    public ReactiveCommand<RxVoid, RxVoid> MoveTopCmd { get; }
+    public ReactiveCommand<RxVoid, RxVoid> MoveUpCmd { get; }
+    public ReactiveCommand<RxVoid, RxVoid> MoveDownCmd { get; }
+    public ReactiveCommand<RxVoid, RxVoid> MoveBottomCmd { get; }
 
     public bool IsModified { get; set; }
 
@@ -54,6 +56,22 @@ public partial class RoutingSettingViewModel : MyReactiveObject
         {
             await RoutingAdvancedImportRules();
         });
+        MoveTopCmd = ReactiveCommand.CreateFromTask(async () =>
+        {
+            await MoveRouting(EMove.Top);
+        }, canEditRemove);
+        MoveUpCmd = ReactiveCommand.CreateFromTask(async () =>
+        {
+            await MoveRouting(EMove.Up);
+        }, canEditRemove);
+        MoveDownCmd = ReactiveCommand.CreateFromTask(async () =>
+        {
+            await MoveRouting(EMove.Down);
+        }, canEditRemove);
+        MoveBottomCmd = ReactiveCommand.CreateFromTask(async () =>
+        {
+            await MoveRouting(EMove.Bottom);
+        }, canEditRemove);
 
         _ = Init();
 
@@ -123,7 +141,10 @@ public partial class RoutingSettingViewModel : MyReactiveObject
         RoutingItem item;
         if (blNew)
         {
-            item = new();
+            item = new()
+            {
+                Sort = (RoutingItems.Count + 1) * 10,
+            };
         }
         else
         {
@@ -174,7 +195,7 @@ public partial class RoutingSettingViewModel : MyReactiveObject
             return;
         }
 
-        if (await ConfigDbHandler.SetDefaultRouting( item) == 0)
+        if (await ConfigDbHandler.SetDefaultRouting(item) == 0)
         {
             await RefreshRoutingItems();
             IsModified = true;
@@ -187,6 +208,70 @@ public partial class RoutingSettingViewModel : MyReactiveObject
         {
             await RefreshRoutingItems();
             IsModified = true;
+        }
+    }
+
+    public async Task MoveRouting(EMove eMove)
+    {
+        if (SelectedSource is null)
+        {
+            NoticeManager.Instance.Enqueue(ResUI.PleaseSelectRules);
+            return;
+        }
+        var index = RoutingItems.IndexOf(SelectedSource);
+        if (index < 0)
+        {
+            return;
+        }
+        var targetIndex = eMove switch
+        {
+            EMove.Top => 0,
+            EMove.Up => index - 1,
+            EMove.Down => index + 1,
+            EMove.Bottom => RoutingItems.Count - 1,
+            _ => index,
+        };
+        if (targetIndex == index || targetIndex < 0 || targetIndex >= RoutingItems.Count)
+        {
+            return;
+        }
+        var item = RoutingItems[index];
+        RoutingItems.RemoveAt(index);
+        RoutingItems.Insert(targetIndex, item);
+        SelectedSource = item;
+        await SaveSortAsync();
+    }
+
+    /// <summary>
+    /// Persist the current row order of RoutingItems as sort values.
+    /// </summary>
+    public async Task SaveSortAsync()
+    {
+        IsModified = true;
+        try
+        {
+            for (var i = 0; i < RoutingItems.Count; i++)
+            {
+                var item = RoutingItems[i];
+                var sort = (i + 1) * 10;
+                item.Sort = sort;
+                if (item.Id.IsNullOrEmpty())
+                {
+                    continue;
+                }
+                var entity = await ConfigDbQuery.GetRoutingItem(item.Id);
+                if (entity is null)
+                {
+                    continue;
+                }
+                entity.Sort = sort;
+                await ConfigDbHandler.SaveRoutingItem(entity);
+            }
+            IsModified = true;
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(nameof(RoutingSettingViewModel), ex);
         }
     }
 }

@@ -16,7 +16,7 @@ public sealed partial class V2rayRuntime
     internal static List<string>? NormalizeWebUpdateTargets(IEnumerable<string>? targets) =>
         targets?.Select(NormalizeWebUpdateTarget).Distinct(StringComparer.Ordinal).ToList();
 
-    private readonly object _updateTaskGate = new();
+    private readonly Lock _updateTaskGate = new();
     private readonly GeoFilesUpdateGate _geoUpdateGate = new();
     private readonly ConcurrentDictionary<ECoreType, Task> _coreUpdateTasks = new();
     private readonly ConcurrentDictionary<string, CoreUpdateProgressView> _updateProgress = new(StringComparer.Ordinal);
@@ -1331,7 +1331,7 @@ public sealed partial class V2rayRuntime
             Path.Combine(binDirectory, "geosite.dat"),
             Path.Combine(binDirectory, "geoip.dat"),
         };
-        if (string.IsNullOrEmpty(Config.ConstItem.GeoSourceUrl))
+        if (string.IsNullOrEmpty(Config.RoutingBasicItem.GeoSourceUrl))
         {
             required.AddRange(Global.OtherGeoUrls.Select(url => Path.Combine(binDirectory, Path.GetFileName(url))));
         }
