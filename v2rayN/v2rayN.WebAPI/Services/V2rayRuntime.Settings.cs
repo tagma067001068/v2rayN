@@ -660,6 +660,7 @@ public sealed partial class V2rayRuntime
                 item = input;
                 item.Id = string.Empty;
                 item.IsActive = false;
+                item.RuleVersion = RoutingItem.CurrentRuleVersion;
                 var existing = await ConfigDbQuery.RoutingItems() ?? [];
                 item.Sort = item.Sort > 0 ? item.Sort : (existing.MaxBy(route => route.Sort)?.Sort ?? 0) + 1;
             }
@@ -674,20 +675,20 @@ public sealed partial class V2rayRuntime
                 changed = item.Remarks != input.Remarks
                     || item.Url != input.Url
                     || item.Enabled != input.Enabled
-                    || item.Locked != input.Locked
                     || item.CustomIcon != input.CustomIcon
                     || item.CustomRulesetPath4Singbox != input.CustomRulesetPath4Singbox
                     || item.DomainStrategy != input.DomainStrategy
                     || item.DomainStrategy4Singbox != input.DomainStrategy4Singbox
+                    || item.FinalOutboundTag != input.FinalOutboundTag
                     || item.RuleSet != ruleJson;
                 item.Remarks = input.Remarks;
                 item.Url = input.Url;
                 item.Enabled = input.Enabled;
-                item.Locked = input.Locked;
                 item.CustomIcon = input.CustomIcon;
                 item.CustomRulesetPath4Singbox = input.CustomRulesetPath4Singbox;
                 item.DomainStrategy = input.DomainStrategy;
                 item.DomainStrategy4Singbox = input.DomainStrategy4Singbox;
+                item.FinalOutboundTag = input.FinalOutboundTag;
             }
 
             if (parsedRules.Count == 0)
@@ -743,11 +744,6 @@ public sealed partial class V2rayRuntime
                     {
                         throw new IOException("ServiceLib could not select the fallback routing profile.");
                     }
-                }
-                else
-                {
-                    Config.RoutingBasicItem.RoutingIndexId = string.Empty;
-                    await EnsureConfigSaveSucceededAsync(() => ConfigTextHandler.SaveConfig());
                 }
             }
             return (Removed: true, AffectsCore: item.IsActive);
@@ -842,6 +838,7 @@ public sealed partial class V2rayRuntime
                 active.Enabled,
                 active.DomainStrategy,
                 active.DomainStrategy4Singbox,
+                active.FinalOutboundTag,
                 active.CustomRulesetPath4Singbox,
             });
     }
@@ -1103,8 +1100,7 @@ public sealed partial class V2rayRuntime
                     existingDnsItems,
                     existingRoutingItems,
                     proxy,
-                    token,
-                    Config.RoutingBasicItem.RoutingIndexId),
+                    token),
                 ApplyStagedRegionalPresetAsync,
                 cancellationToken);
         }
@@ -1187,20 +1183,6 @@ public sealed partial class V2rayRuntime
                                     }
                                 }
 
-                                foreach (var itemId in stage.Routing.RemoveItemIds ?? [])
-                                {
-                                    var item = await ConfigDbQuery.GetRoutingItem(itemId);
-                                    if (item is not null)
-                                    {
-                                        await ConfigDbHandler.RemoveRoutingItem(item);
-                                    }
-                                }
-
-                                if (stage.Routing.ClearLegacyRoutingIndex)
-                                {
-                                    Config.RoutingBasicItem.RoutingIndexId = string.Empty;
-                                }
-
                                 var currentRoutes = await ConfigDbQuery.RoutingItems() ?? [];
                                 var hasVersion = stage.Routing.TemplateVersion is { Length: > 0 } version
                                     && currentRoutes.Any(item => item.Remarks?.StartsWith(version, StringComparison.Ordinal) == true);
@@ -1223,16 +1205,6 @@ public sealed partial class V2rayRuntime
                                     if (defaultItem is not null && await ConfigDbHandler.SetDefaultRouting(defaultItem) != 0)
                                     {
                                         throw new IOException("The first staged routing profile could not be activated.");
-                                    }
-                                }
-
-                                if (stage.Routing.ExistingDefaultItemId is { } existingDefaultId)
-                                {
-                                    var existingDefault = currentRoutes.FirstOrDefault(item => item.Id == existingDefaultId);
-                                    if (existingDefault is not null && !existingDefault.IsActive
-                                        && await ConfigDbHandler.SetDefaultRouting(existingDefault) != 0)
-                                    {
-                                        throw new IOException("The migrated default routing profile could not be activated.");
                                     }
                                 }
                             }

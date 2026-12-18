@@ -68,6 +68,7 @@ public class GUIItem
 
     [Obsolete("Use RoutingBasicItem instead.")]
     public int AutoUpdateInterval { get; set; }
+
     public bool EnableHWA { get; set; } = false;
     public bool EnableLog { get; set; } = true;
     public string? RootCertProvider { get; set; }
@@ -136,11 +137,13 @@ public class TunModeItem
     public bool EnableTun { get; set; }
     public bool AutoRoute { get; set; } = true;
     public bool StrictRoute { get; set; } = true;
+    public bool XrayRouteOnly { get; set; } = true;
     public string Stack { get; set; }
     public int Mtu { get; set; }
     public bool EnableIPv6Address { get; set; }
     public string IcmpRouting { get; set; }
     public bool EnableLegacyProtect { get; set; } = true;
+    public bool AutoSystemDnsToGateway { get; set; } = true;
     public string? DnsMode { get; set; }
     public List<string>? RouteExcludeAddress { get; set; }
     public string IPv4Address { get; set; }
@@ -163,7 +166,6 @@ public class RoutingBasicItem
 {
     public string DomainStrategy { get; set; }
     public string DomainStrategy4Singbox { get; set; }
-    public string RoutingIndexId { get; set; }
     public string? GeoSourceUrl { get; set; }
     public string? SrsSourceUrl { get; set; }
     public string? RouteRulesTemplateSourceUrl { get; set; }
@@ -286,4 +288,17 @@ public class HappyEyeballs4RayItem
     public bool? PrioritizeIPv6 { get; set; }
     public int? Interleave { get; set; }
     public int? MaxConcurrentTry { get; set; }
+}
+
+public class SubscriptionWorkflowItem
+{
+    public List<string>? SubIds { get; set; }
+
+    public bool UseProxy { get; set; } = true;
+
+    public bool AutoTestAfterUpdateSubscription { get; set; } = true;
+
+    public bool AutoRemoveInvalidAfterTest { get; set; } = true;
+
+    public bool AutoSortAfterTest { get; set; } = true;
 }
